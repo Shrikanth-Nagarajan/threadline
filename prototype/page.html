@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Threadline prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an investigator's console, calm and exact
+   IDEA the case board an investigator works from, with the evidence file beside it
+   PICTURE the money network itself, coloured by risk
+   COLOUR white or graphite ground; indigo for the product, red/amber/grey reserved for risk only
+   TYPE Inter Tight display + Inter text
+   LAYOUT queue | network | detail on a laptop; stacked case chips, network, detail on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--pan:light-dark(#f6f6f4,#1a1c20);--pan2:light-dark(#ececea,#24272c);--line:light-dark(#dcdcd6,#34373d);--ink:light-dark(#16181d,#eef0f3);--mut:light-dark(#596070,#a5abb7);--brand:light-dark(#3b3fd8,#9a9dff);--brand-bg:light-dark(#ececfd,#25264a);--on-brand:light-dark(#ffffff,#10112e);--hi:light-dark(#d92d20,#ff6a5c);--hi-bg:light-dark(#fdebe9,#3b1915);--watch:light-dark(#f0a43a,#f2b453);--watch-ink:light-dark(#8a4a00,#f2b453);--watch-bg:light-dark(#fff3df,#3a2b12);--low:light-dark(#a7aebb,#6b7383);--clear:light-dark(#0f7f69,#3fcfae);--ext:light-dark(#d3d6dc,#474c56);--edge:light-dark(#aeb4bf,#565c67)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.015em;line-height:1.15;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:0 14px;min-height:44px}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:var(--on-brand);font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.info{position:relative;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--mut);background:none;color:var(--mut);font:600 12px/1 Inter,sans-serif;padding:0;margin-left:6px;vertical-align:2px;flex:none}
+.info::before{content:"";position:absolute;inset:-12px}
+.info:hover,.info:focus-visible{border-color:var(--brand);color:var(--brand)}
+#tip{position:fixed;z-index:50;max-width:300px;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.45;padding:9px 11px;border-radius:9px;pointer-events:none;box-shadow:0 6px 20px rgb(0 0 0/.18)}
+#tip b{font-weight:600}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="tip" role="tooltip" hidden></div>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;padding:10px max(3vw,16px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand h1{font-size:23px;font-weight:600}
+.brand span{color:var(--mut);font-size:14px}
+.tabs{display:flex;gap:2px;margin-left:auto;flex-wrap:wrap}
+.tabs a{padding:0 14px;border-radius:9px;color:var(--mut);text-decoration:none;min-height:44px;display:flex;align-items:center;font-weight:500}
+.tabs a:hover{color:var(--ink)}
+.tabs a[aria-current=page]{background:var(--brand-bg);color:var(--brand)}
+</style>
+<header class="top">
+ <div class="brand"><svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path d="M5 22 L15 8 L25 20 L15 25 Z" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.6"/><circle cx="5" cy="22" r="3.2" fill="#a7aebb"/><circle cx="15" cy="8" r="3.2" fill="#f0a43a"/><circle cx="25" cy="20" r="3.6" fill="#d92d20"/><circle cx="15" cy="25" r="2.6" fill="#3b3fd8"/></svg><h1>Threadline</h1><span>Connected risk intelligence</span></div>
+ <nav class="tabs" aria-label="Views"><a href="#investigate">Investigate</a><a href="#results">Results on real data</a><a href="#signal-lab">Signal lab</a><a href="#platform">Platform</a></nav>
+</header>
+
+<style>
+.inv{display:grid;grid-template-columns:260px minmax(0,1fr) 340px;min-height:calc(100vh - 66px)}
+.queue{border-right:1px solid var(--line);padding:14px;background:var(--pan)}
+.qg{margin-bottom:14px}
+.qg h2{display:flex;align-items:center;font-size:13px;font-weight:600;color:var(--mut);margin:4px 4px 8px}
+.case{display:block;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:10px 12px;margin-bottom:6px}
+.case:hover{border-color:var(--mut)}
+.case[aria-pressed=true]{border-color:var(--brand);box-shadow:inset 3px 0 0 var(--brand)}
+.case b{display:block;font-weight:600;font-size:14px;line-height:1.3}
+.case .t{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chip{font-size:12px;border-radius:20px;padding:1px 8px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.chip.good{border-color:var(--brand);color:var(--brand)}
+.stage{padding:16px clamp(12px,2vw,24px);display:flex;flex-direction:column;gap:12px}
+.chead{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:flex-end;justify-content:space-between}
+.chead h2{font-size:clamp(21px,2.3vw,28px);font-weight:500}
+.chead p{margin:4px 0 0;color:var(--mut);max-width:62ch}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:11px;padding:3px;background:var(--pan)}
+.seg button{background:none;border:0;border-radius:8px;padding:0 12px;min-height:38px;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.12)}
+.sw{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--mut);font-size:14px;cursor:pointer}
+.sw input{width:18px;height:18px;accent-color:#3b3fd8}
+.score{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.meter{background:var(--pan);border:1px solid var(--line);border-radius:11px;padding:10px 12px}
+.meter .l{display:flex;align-items:center;font-size:13px;color:var(--mut)}
+.meter strong{font-family:"Inter Tight",Inter,sans-serif;font-size:22px;font-weight:500}
+.meter em{font-style:normal;font-size:13px;color:var(--mut);margin-left:6px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:7px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--brand);transition:width .4s}
+.meter.q .bar i{background:var(--low)}
+.fig{position:relative;flex:1;min-height:440px;background:var(--pan);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font-size:13px;fill:var(--mut);paint-order:stroke;stroke:var(--pan);stroke-width:4px}
+.fig text.k{fill:var(--ink);font-weight:600}
+.nd{cursor:pointer}
+.nd:focus{outline:none}
+.nd:focus-visible .sh{stroke:var(--brand);stroke-width:3}
+.f-high{fill:var(--hi)}.f-watch{fill:var(--watch)}.f-low{fill:var(--low)}.f-ext{fill:var(--ext)}.f-none{fill:var(--pan2)}.f-clear{fill:var(--pan)}
+.e-q{stroke:var(--edge)}.e-hot{stroke:var(--hi)}.e-sel{stroke:var(--brand)}.e-truth{stroke:var(--ink)}
+.m-q{fill:var(--edge)}.m-hot{fill:var(--hi)}.m-sel{fill:var(--brand)}.m-truth{fill:var(--ink)}
+.new{animation:fade .9s ease-out}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
+.ctl label{color:var(--mut);white-space:nowrap}
+.ctl input[type=range]{flex:1;min-width:150px;accent-color:#3b3fd8;height:44px}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:13px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.sum{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.sum pre{white-space:pre-wrap;font:14px/1.55 Inter,sans-serif;margin:8px 0 0}
+.sum .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.detail{border-left:1px solid var(--line);padding:18px}
+.detail h3{font-size:19px;font-weight:600}
+.ty{color:var(--mut);font-size:13px;margin:4px 0 12px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:20px;padding:3px 10px}
+.badge.high{background:var(--hi-bg);color:var(--hi)}.badge.watch{background:var(--watch-bg);color:var(--watch-ink)}.badge.low,.badge.none{background:var(--pan2);color:var(--mut)}.badge.clear{background:var(--pan2);color:var(--clear)}
+.big{display:flex;align-items:center;gap:12px;margin:6px 0 4px}
+.big span{font-family:"Inter Tight",Inter,sans-serif;font-size:50px;font-weight:400;line-height:1}
+.gauge{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--low) 0 35%,var(--watch) 35% 55%,var(--hi) 55%);position:relative;margin:10px 0 2px}
+.gauge b{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
+.detail dl{display:grid;grid-template-columns:auto auto;gap:6px 12px;margin:14px 0;font-size:14px}
+.detail dt{color:var(--mut)}
+.detail dd{margin:0;text-align:right}
+.detail h4{display:flex;align-items:center;font-size:14px;font-weight:600;margin:16px 0 6px}
+.detail ul{margin:0;padding-left:18px}
+.detail li{margin-bottom:5px}
+.detail p{margin:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.hint{color:var(--mut);font-size:13px;margin-top:10px}
+.truth{margin-top:12px;font-size:13px;border-left:3px solid var(--ink);padding:4px 10px;background:var(--pan)}
+@media(max-width:1150px){.inv{grid-template-columns:minmax(0,1fr) 310px}.queue{grid-column:1/-1;border-right:0;border-bottom:1px solid var(--line);display:flex;gap:14px;overflow-x:auto;padding:12px 16px}.qg{display:flex;gap:8px;align-items:stretch;margin:0}.qg{flex:none}.qg h2{flex:0 0 112px;margin:0;align-self:center}.case{flex:0 0 220px;margin:0}}
+@media(max-width:780px){.inv{grid-template-columns:minmax(0,1fr)}.detail{border-left:0;border-top:1px solid var(--line)}.fig{min-height:360px;flex:none;height:60vh}.score{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main>
+<section class="view" id="v-investigate">
+ <div class="inv">
+  <nav class="queue" id="queue" aria-label="Case queue"></nav>
+  <div class="stage">
+   <div class="chead"><div><h2 id="ctitle"></h2><p id="csub"></p></div>
+    <div class="tools"><div class="seg" role="group" aria-label="Colour the network by"><button id="mg" aria-pressed="true">Threadline score</button><button id="mr" aria-pressed="false">Today's rules</button></div><button class="info" type="button" data-tip="<b>Threadline score</b> colours each account by its network risk score. <b>Today's rules</b> shows what a typical rules engine would flag at the same alert volume, so you can compare the two on the same case.">i</button>
+    <label class="sw" id="truthw"><input type="checkbox" id="truth" checked>Show dataset labels</label></div></div>
+   <div class="score"><div class="meter q"><div class="l">Today's rules engine<button class="info" type="button" data-tip="Four standard rules: five or more payers, five or more payees, a single payment of 10,000 or more, or passing on 90% of large inflows. Counted at the same alert volume as Threadline.">i</button></div><strong id="rs" class="num"></strong><em id="rf"></em><div class="bar"><i id="rb"></i></div></div>
+    <div class="meter"><div class="l">Threadline network score<button class="info" type="button" data-tip="Accounts above the high-risk line. On real-data cases this is the trained graph model; on scenarios it's the live scoring engine.">i</button></div><strong id="gs" class="num"></strong><em id="gf"></em><div class="bar"><i id="gb"></i></div></div></div>
+   <div class="fig" id="fig"><svg id="net" role="img" aria-label="Network of linked accounts and payments"></svg></div>
+   <div class="ctl" id="simctl"><button class="btn" id="play">Play</button><label for="dayr">Day <span id="dayv" class="num"></span></label><input type="range" id="dayr" min="0" max="5" step="1" value="5"><button class="info" type="button" data-tip="Replays the case day by day. Scores are recalculated from only what was known on that day.">i</button><button class="btn" id="undo">Undo</button><button class="btn" id="reset">Reset</button></div>
+   <div class="ctl"><button class="btn pri" id="sumb">Draft case summary</button><button class="info" type="button" data-tip="Drafts a who, what, when, where, why and how summary of the flagged accounts, ready for an investigator to check and edit.">i</button>
+    <div class="legend" id="legend"><span><i style="background:var(--hi)"></i>High risk</span><span><i style="background:var(--watch)"></i>Watch</span><span><i style="background:var(--low)"></i>Low</span><span><i style="background:var(--hi);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)"></i>Confirmed</span><span id="lgt"><i style="border:2px dashed var(--ink)"></i>Laundering per dataset</span><button class="info" type="button" data-tip="Circles are accounts, squares are businesses or external payees, diamonds are shared devices, documents, addresses, directors or bank details. Arrows are payments; dashed lines are shared details. Hover anything for its details.">i</button></div></div>
+   <section class="sum" id="sum" hidden><div class="row"><h3>Draft case summary</h3><span><button class="btn" id="copy">Copy</button> <button class="btn" id="sumx">Close</button></span></div><pre id="sumt"></pre></section>
+  </div>
+  <aside class="detail" id="detail" aria-live="polite"></aside>
+ </div>
+</section>
+
+<style>
+.band{padding:clamp(22px,3vw,40px) max(4vw,16px);max-width:1240px}
+.band>h2{font-size:clamp(26px,3vw,38px);font-weight:500;max-width:26ch}
+.lead{color:var(--mut);max-width:72ch;font-size:16px;margin:10px 0 22px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:10px;margin-bottom:22px}
+.kpi{border-top:3px solid var(--line);padding-top:10px}
+.kpi.acc{border-top-color:var(--brand)}
+.kpi b{display:block;font-family:"Inter Tight",Inter,sans-serif;font-size:clamp(26px,3vw,34px);font-weight:500}
+.kpi span{display:flex;align-items:center;color:var(--mut);font-size:14px}
+.cardg{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;margin-bottom:16px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h3{display:flex;align-items:center;font-size:17px;font-weight:600;margin-bottom:4px}
+.card .sub{color:var(--mut);font-size:14px;margin:0 0 10px}
+.chart{position:relative;height:340px}
+.chart svg{position:absolute;inset:0;width:100%;height:100%}
+.chart text{font-size:13px;fill:var(--mut)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-weight:500;color:var(--mut);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:bottom}
+td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.r,th.r{text-align:right}
+tr.pick td{background:var(--brand-bg)}
+tr.off td{opacity:.45}
+.tb{display:grid;grid-template-columns:9em minmax(0,1fr) 6.5em;gap:4px 10px;align-items:center;font-size:14px}
+.tb .bars{display:grid;gap:3px}
+.tb .bars i{display:block;height:9px;border-radius:3px}
+.tb .lbl{color:var(--mut);font-size:13px}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+.cav{border-left:3px solid var(--watch);background:var(--watch-bg);border-radius:0 12px 12px 0;padding:12px 16px;margin:16px 0}
+.cav h3{font-size:16px;margin-bottom:6px}
+.cav ul{margin:0;padding-left:18px}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+@media(max-width:900px){.cardg{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left}}
+</style>
+<section class="view band" id="v-results" hidden>
+ <h2 id="rhead"></h2>
+ <p class="lead" id="rlead"></p>
+ <div class="kpis" id="kpis"></div>
+ <div class="cardg">
+  <div class="card"><h3>Laundering accounts caught vs accounts reviewed<button class="info" type="button" data-tip="Each line shows how many laundering accounts a method catches as you allow it to flag more innocent accounts. Further up and further left is better. The shaded line marks a 1% review rate.">i</button></h3><p class="sub">Test hours only (13:00 onwards), which no model saw during training</p><div class="chart" id="curve"><svg></svg></div></div>
+  <div class="card"><h3>Catch rate by laundering pattern<button class="info" type="button" data-tip="Patterns come from IBM's pattern file. Counts are small, so treat these as direction, not precision. Only patterns with at least five accounts in the test hours are shown.">i</button></h3><p class="sub">At a 1% review rate. Grey is today's rules, indigo is Threadline.</p><div id="typ"></div></div>
+ </div>
+ <div class="card" style="margin-bottom:16px"><h3>The method ladder, measured<button class="info" type="button" data-tip="Each method adds one kind of information to the one above it. A step earns its place only if it catches meaningfully more for its extra complexity.">i</button></h3><p class="sub">Same accounts, same test hours, same review rate for every method</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Method</th><th>What it adds</th><th class="r">Caught at 0.5%</th><th class="r">Caught at 1%<button class="info" type="button" data-tip="The range in brackets is a 90% bootstrap interval: re-running the test on resampled accounts, results fell in this band nine times out of ten.">i</button></th><th class="r">Alerts per true case<button class="info" type="button" data-tip="How many alerts an investigator would open to find one laundering account, at a 1% review rate. Lower is better.">i</button></th><th class="r">PR-AUC<button class="info" type="button" data-tip="Overall ranking quality when positives are rare. Random ranking would score about 0.001 here.">i</button></th></tr></thead><tbody id="ladder"></tbody></table></div>
+  <p class="note" id="ladnote"></p></div>
+ <div class="cardg">
+  <div class="card"><h3>What moved the graph model's score most<button class="info" type="button" data-tip="Permutation importance: how much ranking quality drops when each input is shuffled. Bigger means the model leans on it more.">i</button></h3><p class="sub">Top inputs, measured on a sample of test accounts</p><div id="imp"></div><p class="note">The model leans on payment format because IBM's simulated launderers mostly use ACH. That's a quirk of the simulation, and exactly the kind of shortcut I'd strip out before using a model on real data.</p></div>
+  <div class="cav"><h3>What these results do and don't show</h3><ul>
+   <li>The data is synthetic. IBM planted the laundering patterns, and every label is correct, so real-world catch rates would be lower.</li>
+   <li>This run uses the first 1,048,575 rows (about one simulated day, 1 September), not the full 5 million.</li>
+   <li>Models trained on 06:00 to 13:00 and were tested on 13:00 to 20:30. Earlier confirmed cases were only allowed to come from before each window.</li>
+   <li>The neighbourhood model is a GraphSAGE-style shortcut, not a trained graph neural network. Real-time latency wasn't measured.</li></ul></div>
+ </div>
+ <details><summary>How it was tested</summary><p class="lead" id="how"></p></details>
+</section>
+
+<style>
+.lab{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
+.ctrls{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:14px}
+.ctrls label{display:flex;align-items:center;font-size:14px;color:var(--mut)}
+.ctrls output{display:block;font-family:"Inter Tight",Inter,sans-serif;font-size:24px;color:var(--ink)}
+.ctrls input[type=range]{width:100%;accent-color:#3b3fd8;height:36px}
+.ctrls input[type=number]{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:var(--bg)}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:#3b3fd8}
+.rb{display:flex;align-items:center;gap:8px;min-width:140px}
+.rb .bar{flex:1;margin:0}
+.rec{margin-top:18px;background:var(--brand-bg);border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:900px}
+.rec h3{font-size:20px;font-weight:600;margin-bottom:6px;color:var(--brand)}
+.rec p{margin:0}
+@media(max-width:860px){.lab{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view band" id="v-signal-lab" hidden>
+ <h2>Which method should we ship?</h2>
+ <p class="lead">Every step up the ladder has to earn its cost. Set how many accounts the team can review and whether investigators must see why. The lab uses the catch rates measured on the IBM data to pick a method.</p>
+ <div class="lab">
+  <div class="ctrls">
+   <div><label for="fpr">Share of accounts reviewed<button class="info" type="button" data-tip="Your alert budget: the share of innocent accounts you are willing to flag for review. More review catches more, at the cost of investigator time.">i</button></label><output id="fprv" class="num"></output><input type="range" id="fpr" min="0" max="40" step="1" value="26"></div>
+   <label class="chk"><input type="checkbox" id="exp" checked>Investigators must see why<button class="info" type="button" data-tip="Rules, behaviour and graph features can be explained link by link. Neighbourhood aggregation blends many neighbours' behaviour together, which is harder to explain to an investigator or a regulator.">i</button></label>
+   <div><label for="vol">Laundering accounts a year<button class="info" type="button" data-tip="An assumption for a fictional mid-size money app. Change it to see how the business case moves.">i</button></label><input type="number" id="vol" value="4000" min="0" step="100"></div>
+   <div><label for="cost">Cost of each missed case, £<button class="info" type="button" data-tip="Assumed average refund liability and remediation per missed laundering account. Fictional.">i</button></label><input type="number" id="cost" value="2935" min="0" step="50"></div>
+  </div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Method</th><th>Caught</th><th class="r">Alerts per true case</th><th>Explains why</th><th class="r">Value a year vs rules</th></tr></thead><tbody id="labt"></tbody></table></div>
+ </div>
+ <div class="rec" id="rec"></div>
+ <p class="note">Catch rates are measured on IBM's synthetic AML data. Volumes and costs are assumptions for a fictional firm.</p>
+</section>
+
+<style>
+.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:6px 0 26px}
+.st{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px;position:relative}
+.st h3{font-size:17px;font-weight:600;margin-bottom:6px}
+.st p{margin:0;font-size:14px;color:var(--mut)}
+.st b{display:block;font-family:"Inter Tight",Inter,sans-serif;font-weight:500;font-size:21px;margin-top:10px;color:var(--brand)}
+.st:not(:last-child)::after{content:"";position:absolute;right:-9px;top:50%;width:8px;height:2px;background:var(--mut)}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:13px;border:1px solid var(--line)}
+.pill.live{background:var(--brand);color:var(--on-brand);border-color:var(--brand)}
+.pill.sh{border-color:var(--brand);color:var(--brand)}
+@media(max-width:900px){.pipe{grid-template-columns:minmax(0,1fr)}.st:not(:last-child)::after{right:auto;left:50%;top:auto;bottom:-9px;width:2px;height:8px}}
+</style>
+<section class="view band" id="v-platform" hidden>
+ <h2>One graph, built once, used by four teams</h2>
+ <p class="lead">The shared parts are built once. Each team owns its own use case on top, and adoption is the measure that matters. The figures on this page are illustrative targets, not measurements.</p>
+ <div class="pipe">
+  <div class="st"><h3>Ingest</h3><p>Payments, devices, sign-ups, documents and company registry data, streamed and batched.</p><b>11 sources</b></div>
+  <div class="st"><h3>Resolve</h3><p>Works out which records are the same person, device or business.</p><b>97% precision</b></div>
+  <div class="st"><h3>Store</h3><p>A time-versioned graph, so every signal uses the network as it was at decision time.</p><b>Point-in-time</b></div>
+  <div class="st"><h3>Compute</h3><p>Loops, communities and distance to confirmed cases in batch; sharing and flow features in streaming.</p><b id="pcomp"></b></div>
+  <div class="st"><h3>Serve</h3><p>Feature store for models, a real-time risk API for decisions, and the case view for investigators.</p><b>Under 25 ms</b></div>
+ </div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Team</th><th>Use case</th><th>Signals used</th><th>Stage</th></tr></thead><tbody>
+  <tr><td data-l="Team">Fraud</td><td data-l="Use case">Mule rings receiving scam money</td><td data-l="Signals used">Distance to confirmed mules, shared devices, pass-through speed</td><td data-l="Stage"><span class="pill live">Live</span></td></tr>
+  <tr><td data-l="Team">AML</td><td data-l="Use case">Layering loops and gather-scatter</td><td data-l="Signals used">Short loops, counterparty reach, links to confirmed cases</td><td data-l="Stage"><span class="pill sh">Shadow</span></td></tr>
+  <tr><td data-l="Team">Onboarding</td><td data-l="Use case">Synthetic identity farms</td><td data-l="Signals used">Identities per device, document reuse, address clusters</td><td data-l="Stage"><span class="pill sh">Shadow</span></td></tr>
+  <tr><td data-l="Team">Credit</td><td data-l="Use case">Linked business exposure</td><td data-l="Signals used">Shared directors, bank details and addresses</td><td data-l="Stage"><span class="pill">Discovery</span></td></tr>
+ </tbody></table></div>
+</section>
+</main>
+<script>
+{
+/*ENGINE*/
+const D=/*REAL*/;
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gbp=v=>'£'+(v>=1e6?(v/1e6).toFixed(1)+'m':v>=1e4?Math.round(v/1e3)+'k':Math.round(v).toLocaleString('en-GB'));
+const usd=v=>'$'+(v>=1e6?(v/1e6).toFixed(1)+'m':v>=1e4?Math.round(v/1e3)+'k':Math.round(v).toLocaleString('en-GB'));
+const pct=(v,d)=>(v*100).toFixed(d??(v<.1&&v>0?1:0))+'%';
+const hhmm=h=>String(Math.floor(h)).padStart(2,'0')+':'+String(Math.round((h%1)*60)).padStart(2,'0');
+const MS={rules:'Rules',behaviour:'Behaviour',graph:'Graph features',neighbourhood:'Neighbourhood'};
+const MN={rules:"Today's rules",behaviour:'Behaviour model',graph:'Graph features',neighbourhood:'Neighbourhood aggregation'};
+const MW={rules:'Four standard AML rules on each account',behaviour:'A model on each account\'s own payments: amounts, formats, currencies, counts',graph:'Adds the network: links to confirmed cases, short loops, counterparty reach, PageRank',neighbourhood:'Adds the average behaviour of each account\'s neighbours (GraphSAGE-style)'};
+const MX={rules:'Yes',behaviour:'Yes',graph:'Yes',neighbourhood:'Partly'};
+const F1=D.fprs.indexOf(D.fprs.reduce((a,b)=>Math.abs(b-.01)<Math.abs(a-.01)?b:a));
+const POS=D.n.pos,NEG=D.n.acc-D.n.pos;
+const apc=(r,f)=>r>0?(f*NEG+r*POS)/(r*POS):Infinity;
+
+/* ---------- tooltips ---------- */
+const tip=$('tip');let tipEl=null;
+function showTip(el,html){tip.innerHTML=html;tip.hidden=false;const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+ let x=r.left+r.width/2-w/2,y=r.bottom+8;x=Math.max(8,Math.min(x,innerWidth-w-8));if(y+h>innerHeight-8)y=r.top-h-8;tip.style.left=x+'px';tip.style.top=Math.max(8,y)+'px';tipEl=el}
+function hideTip(){tip.hidden=true;tipEl=null}
+const tipFor=el=>el.dataset.tip||(el.dataset.k?nodeTip(el.dataset.k):el.dataset.e!=null?edgeTip(+el.dataset.e):'');
+document.addEventListener('mouseover',e=>{const el=e.target.closest('[data-tip],.nd,.eh');if(el){const h=tipFor(el);if(h)showTip(el,h)}});
+document.addEventListener('mouseout',e=>{const el=e.target.closest('[data-tip],.nd,.eh');if(el&&!el.contains(e.relatedTarget))hideTip()});
+document.addEventListener('focusin',e=>{const el=e.target.closest('[data-tip],.nd');if(el){const h=tipFor(el);if(h)showTip(el,h)}});
+document.addEventListener('focusout',hideTip);
+document.addEventListener('click',e=>{const b=e.target.closest('.info');if(b){e.preventDefault();showTip(b,b.dataset.tip)}else if(!e.target.closest('.nd'))hideTip()});
+addEventListener('scroll',hideTip,true);
+
+/* ---------- cases ---------- */
+const CASES=[...D.cases.map((c,i)=>({kind:'real',i,c})),...SC.map((s,i)=>({kind:'sim',i,s}))];
+const st={ci:0,day:0,labels:SC.map(()=>({})),hist:SC.map(()=>[]),mode:'graph',sel:null,timer:null,prevDay:null,truth:true};
+let R=null;
+const cur=()=>CASES[st.ci];
+const TW={acct:'Account',biz:'Business',dev:'Shared device',doc:'Shared document',addr:'Shared address',dir:'Director',bank:'Shared bank details',ext:'External payer',payee:'External payee'};
+const LW={dev:'device',doc:'document image',addr:'address',dir:'director',bank:'set of bank details'};
+const HOW={mule:'Scam victims pay new accounts that share one phone. Money moves on within a day to a second layer of accounts, then to a crypto exchange.',synth:'Several "different" applicants sign up from the same devices with the same passport image background, some at the same address.',loop:'A large inbound payment is split into amounts just under £10,000 and passed through accounts in five currencies before returning to the start.',shell:'A group of companies shares directors, payout bank details and a formation agent address. One has already defaulted; the others are applying for credit.'};
+const band=v=>v>=HI?'high':v>=MID?'watch':'low';
+const BL={high:'High risk',watch:'Watch',low:'Low risk',none:'Not scored',clear:'Cleared'};
+
+function queue(){const card=(k,j)=>{const C=CASES[j];let t,b,chips;
+ if(C.kind==='real'){const c=C.c;t='IBM data · '+c.typ;b=c.title;chips=`<span class="chip good">Threadline ${c.caught} of ${c.bad}</span><span class="chip">Rules ${c.rules} of ${c.bad}</span>`}
+ else{const s=C.s,r=run(s,s.maxDay,{});t='Scenario · '+s.team;b=s.short;chips=`<span class="chip good">Threadline ${r.graph.caught} of ${r.graph.bad}</span><span class="chip">Rules ${r.rules.caught} of ${r.rules.bad}</span>`}
+ return`<button class="case" data-i="${j}" aria-pressed="${j===st.ci}"><span class="t">${esc(t)}</span><b>${esc(b)}</b><span class="chips">${chips}</span></button>`};
+ const real=CASES.map((C,j)=>C.kind==='real'?card(C,j):'').join(''),sim=CASES.map((C,j)=>C.kind==='sim'?card(C,j):'').join('');
+ $('queue').innerHTML=`<div class="qg"><h2>Real patterns, IBM data<button class="info" type="button" data-tip="Laundering patterns from IBM's public synthetic AML dataset, scored by the graph model on hours it never trained on. The counts show how many of each case's laundering accounts were caught.">i</button></h2>${real}</div><div class="qg"><h2>Illustrative scenarios<button class="info" type="button" data-tip="Hand-built examples for signals the IBM data doesn't include, such as shared devices, documents, addresses and directors. Names and figures are made up.">i</button></h2>${sim}</div>`}
+
+/* ---------- real case model ---------- */
+function realR(){const c=cur().c,N={};c.nodes.forEach(n=>N[n.id]={...n,adj:[]});c.edges.forEach((e,k)=>{N[e[0]].adj.push({u:e[1],k});N[e[1]].adj.push({u:e[0],k})});return{N,ids:Object.keys(N),E:c.edges}}
+function nodeTip(k){const n=R.N[k];if(!n)return'';if(cur().kind==='real'){const s=n.score==null?(n.status==='confirmed'?'Confirmed earlier today':'Not active in the test hours'):`Score <b>${Math.round(n.score*100)}</b> · ${BL[n.band]}`;
+  return`<b>${esc(n.id)}</b> · ${esc(n.ent)}<br>${esc(n.bank)}<br>${s}${st.truth?`<br>Dataset label: ${n.truth?'laundering':'normal'}`:''}`}
+ const v=R.s[k]||0;return`<b>${esc(k)}</b> · ${esc(TW[n.t])}<br>${esc(n.name)}${SCORED(n.t)?`<br>Score <b>${Math.round(v*100)}</b> · ${R.clear(k)?'Cleared':BL[band(v)]}`:''}`}
+function edgeTip(k){if(cur().kind==='real'){const e=R.E[k];return`<b>${usd(e[2])}</b> from ${esc(e[0])} to ${esc(e[1])}<br>${esc(e[4])} at ${hhmm(e[3])}${st.truth?`<br>Dataset label: ${e[5]?'laundering':'normal'}`:''}`}
+ const e=R.E[k];return e[2]==='pay'?`<b>${gbp(e[4])}</b> from ${esc(e[0])} to ${esc(e[1])}, day ${e[3]}`:`${esc(e[0])} and ${esc(e[1])} share a ${LW[e[2]]}, from day ${e[3]}`}
+
+function meters(){let g,r;if(cur().kind==='real'){const c=cur().c,sc=c.nodes.filter(n=>n.status==='scored');g={caught:c.caught,bad:c.bad,fp:c.fp};r={caught:c.rules,bad:c.bad,fp:sc.filter(n=>!n.truth&&n.rule).length}}else{g=R.graph;r=R.rules}
+ const fa=x=>`caught · ${x.fp} false alarm${x.fp===1?'':'s'}`;
+ $('rs').textContent=`${r.caught} of ${r.bad}`;$('rf').textContent=fa(r);$('rb').style.width=(r.bad?100*r.caught/r.bad:0)+'%';
+ $('gs').textContent=`${g.caught} of ${g.bad}`;$('gf').textContent=fa(g);$('gb').style.width=(g.bad?100*g.caught/g.bad:0)+'%'}
+
+/* ---------- scenario helpers ---------- */
+function chain(k){const out=[];let c=k,g=0;while(c&&R.par[c]&&g<6){const p=R.par[c];out.push([c,p]);if(R.seed(p.u))break;c=p.u;g++}return out}
+const stepTxt=(k,p)=>p.t==='paid by'?`${p.u} paid ${k}`:p.t==='paid'?`${k} paid ${p.u}`:`${k} and ${p.u} share a ${LW[p.t]}`;
+function simReasons(k){const n=R.N[k],f=n.f||{},o=[];
+ if(R.seed(k))o.push(st.labels[cur().i][k]==='bad'?'Confirmed bad by an investigator':`Confirmed on day ${n.conf}: ${n.why}`);
+ if(R.clear(k))o.push('Cleared by an investigator, so it no longer spreads risk');
+ if(f.dev>=3)o.push(`Shares a device with ${f.dev-1} other accounts`);if(f.doc>=3)o.push(`Same passport image as ${f.doc-1} other applicants`);
+ if(f.fanIn>=3)o.push(`Received money from ${f.fanIn} different payers`);if(n.inAmt&&f.pass>=.8)o.push(`Sent on ${Math.round(Math.min(f.pass,1)*100)}% of what it received`);
+ if(f.loop){const cs=new Set(f.loop.map(x=>R.N[x].cur).filter(Boolean));o.push(`Part of a money loop through ${f.loop.length} accounts and ${cs.size} currencies`)}
+ if(f.dirShare)o.push('Shares a director with another business');
+ if(!R.seed(k)&&!R.clear(k)&&R.par[k]&&(R.s[R.par[k].u]||0)>=MID){const ch=chain(k),end=ch[ch.length-1][1].u;o.push((R.seed(end)?`Linked to confirmed case ${end}${ch.length>1?` in ${ch.length} steps`:''}: `:'Strongest link: ')+ch.slice().reverse().map(([a,p])=>stepTxt(a,p)).join(', then '))}
+ return o.length?o:['No strong network signals']}
+
+/* ---------- detail panel ---------- */
+const gauge=v=>`<div class="gauge" aria-hidden="true"><b style="left:${Math.round(v*100)}%"></b></div>`;
+function empty(){return`<h3>Pick an account</h3><p class="ty">Tap any account in the network, or hover for a quick look.</p><p>Start with a red account. The panel shows its score, why it was flagged and what to do next.</p><p class="hint">Use "Today's rules" at the top to see what a standard rules engine would have flagged on the same case.</p>`}
+function detailReal(){const k=st.sel,n=R.N[k];if(!n)return empty();
+ const b=n.score==null?'none':n.band,sc=n.score==null?'n/a':Math.round(n.score*100);
+ const act=n.status==='confirmed'?'Already confirmed: review linked accounts':b==='high'?'Raise an AML alert and review the whole group':b==='watch'?'Monitor; re-score as new payments arrive':n.score==null?'No score: not active in the test hours':'No action';
+ return`<h3>Account ${esc(n.id)}</h3><p class="ty">${esc(n.ent)} · ${esc(n.bank)}</p>
+ <span class="badge ${n.status==='confirmed'?'high':b}">${n.status==='confirmed'?'Confirmed earlier today':BL[b]}</span>
+ ${n.score!=null?`<div class="big"><span class="num">${sc}</span><small>network risk score<button class="info" type="button" data-tip="The graph model's estimate, from 0 to 100, that this account is involved in laundering. Above the red line is high risk: the top 0.5% of accounts. Amber is the next 4.5%.">i</button></small></div>${gauge(n.score)}`:''}
+ <dl>${n.io?`<dt>Received</dt><dd class="num">${usd(n.io[0])} from ${n.io[2]}</dd><dt>Sent</dt><dd class="num">${usd(n.io[1])} to ${n.io[3]}</dd>`:''}<dt>Today's rules</dt><dd>${n.score==null?'n/a':n.rule?'Flagged':'Not flagged'}</dd></dl>
+ ${n.why.length?`<h4>Why<button class="info" type="button" data-tip="Plain-language reasons built from the account's strongest model inputs. Investigators should be able to check each one against the payments.">i</button></h4><ul>${n.why.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}
+ <h4>Recommended</h4><p>${esc(act)}</p>
+ ${st.truth?`<p class="truth">Dataset label: <b>${n.truth?'laundering':'normal'}</b>. ${n.truth&&b==='high'?'Correct catch.':n.truth&&n.score!=null&&b!=='high'?'Missed at this alert level.':!n.truth&&b==='high'?'False alarm.':''}</p>`:''}`}
+function detailSim(){const k=st.sel,n=R.N[k];if(!k||!n||!n.adj.length)return empty();
+ const v=R.s[k]||0,scored=SCORED(n.t);
+ if(!scored&&n.t!=='payee'){const nb=n.adj.map(a=>a.u);return`<h3>${esc(n.name)}</h3><p class="ty">${TW[n.t]} · ${esc(k)}</p><h4>Linked to</h4><ul>${nb.map(u=>`<li>${esc(u)}: ${esc(R.N[u].name)}${SCORED(R.N[u].t)?` <span class="num">(${Math.round((R.s[u]||0)*100)})</span>`:''}</li>`).join('')}</ul><p class="hint">${n.t==='addr'?'Addresses carry less weight than devices: student blocks and serviced offices are shared by honest people.':n.t==='ext'?'Payers at other banks are treated as victims, so they never pick up risk.':'Shared items link accounts. They pass risk on; they are not scored themselves.'}</p>`}
+ const b=R.clear(k)?'clear':band(v),act=R.clear(k)?'No action: cleared':v>=HI?cur().s.high:v>=MID?'Monitor with no customer impact':'No action';
+ const exp=n.t==='biz'&&n.limit?R.ids.filter(u=>R.N[u].t==='biz'&&(R.s[u]||0)>=MID&&!R.clear(u)).reduce((a,u)=>a+(R.N[u].limit||0),0):0;
+ return`<h3>${esc(n.name)}</h3><p class="ty">${TW[n.t]} · ${esc(k)}${n.cur?' · '+esc(n.cur):''}</p><span class="badge ${R.seed(k)?'high':b}">${R.seed(k)?'Confirmed':BL[b]}</span>
+ <div class="big"><span class="num">${Math.round(v*100)}</span><small>network risk score<button class="info" type="button" data-tip="Scenario scores come from the live engine: the account's own behaviour plus risk passed along its links from confirmed cases. 55 and above is high risk; 35 to 54 is watch.">i</button></small></div>${gauge(v)}
+ <dl>${n.inAmt?`<dt>Money in</dt><dd class="num">${gbp(n.inAmt)}</dd>`:''}${n.outAmt?`<dt>Money out</dt><dd class="num">${gbp(n.outAmt)}</dd>`:''}${n.limit?`<dt>Credit limit</dt><dd class="num">${gbp(n.limit)}</dd>`:''}${exp?`<dt>Linked group exposure</dt><dd class="num">${gbp(exp)}</dd>`:''}<dt>Steps to nearest confirmed case</dt><dd class="num">${R.dist[k]==null?'None':R.dist[k]}</dd><dt>Today's rules</dt><dd>${n.rule?'Flagged':'Not flagged'}</dd></dl>
+ <h4>Why</h4><ul>${simReasons(k).map(r=>`<li>${esc(r)}</li>`).join('')}</ul><h4>Recommended</h4><p>${esc(act)}</p>
+ ${scored?`<div class="acts"><button class="btn pri" data-l="bad">Confirm as bad</button><button class="btn" data-l="clear">Clear as good</button>${st.labels[cur().i][k]?'<button class="btn" data-l="">Remove label</button>':''}</div>`:''}`}
+
+/* ---------- network drawing ---------- */
+function draw(){const s=$('net'),W=s.clientWidth,H=s.clientHeight;if(!W||!H||!R)return;const small=W<520,m=small?26:44,real=cur().kind==='real';
+ const X=x=>m+(W-2*m)*x/100,Y=y=>m+(H-2*m-14)*y/100,N=R.N;
+ const rad=n=>real?(small?10:13):(n.t==='ext'?6:n.t==='acct'||n.t==='biz'?(small?10:13):n.t==='payee'?10:(small?8:10));
+ const cls=k=>{const n=N[k];if(real){if(st.mode==='rules')return n.score==null?'f-none':n.rule?'f-high':'f-low';if(n.status==='confirmed')return'f-high';return n.score==null?'f-none':'f-'+n.band}
+  if(n.t==='ext')return'f-ext';if(st.mode==='rules')return SCORED(n.t)?(n.rule?'f-high':'f-low'):'f-ext';if(R.clear(k))return'f-clear';return'f-'+band(R.s[k]||0)};
+ const hot=new Set();if(!real&&st.sel&&st.mode==='graph')chain(st.sel).forEach(([a,p])=>{if(p.via){hot.add(a+'|'+p.via);hot.add(p.via+'|'+p.u)}else hot.add(a+'|'+p.u)});
+ const isHot=(a,b)=>hot.has(a+'|'+b)||hot.has(b+'|'+a);
+ let e='';R.E.forEach((ed,k)=>{const[a,b]=ed,A=N[a],B=N[b];if(!A||!B)return;const pay=real||ed[2]==='pay',x1=X(A.x),y1=Y(A.y),x2=X(B.x),y2=Y(B.y),L=Math.hypot(x2-x1,y2-y1)||1,r=rad(B)+(pay?5:2);
+  const ex=x2-(x2-x1)*r/L,ey=y2-(y2-y1)*r/L;let c='q';
+  if(real){if(st.sel&&(a===st.sel||b===st.sel))c='sel';else if(st.truth&&ed[5])c='truth'}else if(isHot(a,b))c='sel';else if(st.mode==='graph'&&(R.s[a]||0)>=HI&&(R.s[b]||0)>=HI)c='hot';
+  const amt=real?ed[2]:(ed[4]||0),w=real?Math.max(1.3,Math.min(5,Math.log10(amt+1)-2)):Math.max(1.4,Math.min(5,amt/2500));
+  const nw=!real&&ed[3]===st.day&&st.prevDay!==null&&st.prevDay<st.day?' new':'';
+  e+=`<g class="eh${nw}" data-e="${k}"><line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="transparent" stroke-width="14"/><line class="e-${c}" x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke-opacity="${c==='q'?.8:1}" stroke-width="${pay?w:1.4}"${pay?` marker-end="url(#m-${c})"`:' stroke-dasharray="4 4"'}/></g>`});
+ let v='';R.ids.forEach(k=>{const n=N[k];if(!real&&!n.adj.length)return;const x=X(n.x),y=Y(n.y),r=rad(n),sel=k===st.sel;
+  const conf=real?n.status==='confirmed':(R.seed(k)&&st.mode==='graph'),clr=!real&&R.clear(k);
+  const stroke=sel?'var(--brand)':conf?'var(--ink)':clr?'var(--clear)':real&&n.score==null?'var(--low)':'var(--bg)',sw=sel?3.5:conf?2.5:clr?2.5:1.5;
+  const sq=!real&&(n.t==='biz'||n.t==='payee'),dm=!real&&!sq&&n.t!=='acct'&&n.t!=='ext';
+  const sh=sq?`<rect class="sh ${cls(k)}" x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" rx="4" stroke="${stroke}" stroke-width="${sw}"/>`:dm?`<rect class="sh ${cls(k)}" x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" rx="2" transform="rotate(45 ${x} ${y})" stroke="${stroke}" stroke-width="${sw}"/>`:`<circle class="sh ${cls(k)}" cx="${x}" cy="${y}" r="${r}" stroke="${stroke}" stroke-width="${sw}"${real&&n.score==null&&!conf?' stroke-dasharray="3 2"':''}/>`;
+  const ring=real&&st.truth&&n.truth?`<circle cx="${x}" cy="${y}" r="${r+6}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`:'';
+  const lab=real?(small&&!sel?'':n.id):n.t==='ext'?(small?'':n.id==='S0'?'source':'victim'):SCORED(n.t)||n.t==='payee'?k:(small?'':LW[n.t].split(' ')[0]);
+  const ly=n.y<90?y+r+(real&&st.truth&&n.truth?20:15):y-r-8;
+  v+=`<g class="nd" tabindex="0" role="button" data-k="${esc(k)}" aria-label="${esc(real?'Account '+n.id:TW[n.t]+' '+k)}">${ring}${sh}${lab?`<text class="${SCORED(n.t)||real?'k':''}" x="${x}" y="${ly}" text-anchor="middle">${esc(lab)}</text>`:''}</g>`});
+ const mk=c=>`<marker id="m-${c}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="m-${c}" d="M0 0L10 5L0 10z"/></marker>`;
+ s.innerHTML=`<defs>${['q','hot','sel','truth'].map(mk).join('')}</defs>${e}${v}`}
+
+/* ---------- render ---------- */
+function render(){const C=cur(),real=C.kind==='real';
+ if(real){R=realR();const c=C.c;$('ctitle').textContent=c.title;$('csub').textContent=c.how+' Scored at 20:30 on the simulated day.'}
+ else{const s=C.s;R=run(s,st.day,st.labels[C.i]);$('ctitle').textContent=s.title;$('csub').textContent=`${s.team} · ${s.typ} · day ${st.day} of ${s.maxDay}. Illustrative scenario.`;
+  $('dayr').max=s.maxDay;$('dayr').value=st.day;$('dayv').textContent=`${st.day} of ${s.maxDay}`;$('undo').disabled=!st.hist[C.i].length}
+ $('simctl').hidden=real;$('truthw').hidden=!real;$('lgt').hidden=!real;
+ $('mg').setAttribute('aria-pressed',st.mode==='graph');$('mr').setAttribute('aria-pressed',st.mode==='rules');
+ document.querySelectorAll('.case').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===st.ci));
+ meters();draw();$('detail').innerHTML=real?detailReal():detailSim();if(!$('sum').hidden)summary();st.prevDay=st.day}
+function summary(){const C=cur();let txt;
+ if(C.kind==='real'){const c=C.c,hi=c.nodes.filter(n=>n.band==='high'),tin=hi.reduce((a,n)=>a+(n.io?n.io[0]:0),0),tout=hi.reduce((a,n)=>a+(n.io?n.io[1]:0),0);
+  const hrs=c.edges.map(e=>e[3]),why=[...new Set(hi.flatMap(n=>n.why))].slice(0,4),banks=[...new Set(hi.map(n=>n.bank))];
+  txt=`Case: ${c.title}\nPattern: ${c.typ} (IBM synthetic AML data)\nPosition at 20:30 on the simulated day\n\nWho: ${hi.length} account${hi.length===1?'':'s'} at high risk. ${hi.map(n=>`${n.id} (${n.ent}, ${n.bank}, score ${Math.round(n.score*100)})`).join('; ')||'none'}.\nWhat: ${usd(tin)} received and ${usd(tout)} sent by these accounts during the test hours.\nWhen: linked payments between ${hhmm(Math.min(...hrs))} and ${hhmm(Math.max(...hrs))}.\nWhere: ${banks.join(', ')||'n/a'}.\nWhy: ${why.join('; ')||'no strong signals'}.\nHow: ${c.how}\nRecommended: raise an AML alert, review the linked group, and file a suspicious activity report if confirmed.\n\nDraft for investigator review.`}
+ else{const s=C.s,hi=R.ids.filter(k=>SCORED(R.N[k].t)&&(R.s[k]||0)>=HI&&!R.clear(k)),days=R.E.filter(e=>hi.includes(e[0])||hi.includes(e[1])).map(e=>e[3]);
+  const why=[...new Set(hi.flatMap(k=>simReasons(k)).filter(r=>!/^Linked to|^Strongest|^Confirmed|^No strong/.test(r)).map(r=>r.replace(/\d+/g,'several').replace('several% of','most of')).map(r=>r[0].toLowerCase()+r.slice(1)))].slice(0,4);
+  const tin=hi.reduce((a,k)=>a+R.N[k].inAmt,0),tout=hi.reduce((a,k)=>a+R.N[k].outAmt,0),lim=hi.reduce((a,k)=>a+(R.N[k].limit||0),0);
+  txt=`Case: ${s.title}\nTypology: ${s.typ}\nPosition as of day ${st.day}\n\nWho: ${hi.length} linked ${s.id==='shell'?'businesses':'accounts'} at high risk: ${hi.map(k=>`${k} (${R.N[k].name}, score ${Math.round(R.s[k]*100)})`).join('; ')}.\nWhat: ${s.id==='shell'?`${gbp(lim)} of credit limits across the group.`:`${gbp(tin)} received and ${gbp(tout)} sent on by these accounts.`}\nWhen: linked activity from day ${days.length?Math.min(...days):0} to day ${days.length?Math.max(...days):0}.\nWhy: ${why.join('; ')||'linked to a confirmed case'}.\nHow: ${HOW[s.id]}\nRecommended: ${s.high}.\n\nDraft for investigator review. Illustrative scenario.`}
+ $('sumt').textContent=txt}
+
+const label=(k,v)=>{const i=cur().i,L=st.labels[i];st.hist[i].push({k,v:L[k]});if(v)L[k]=v;else delete L[k];render()};
+function stop(){if(st.timer){clearInterval(st.timer);st.timer=null;$('play').textContent='Play'}}
+function pickCase(j){stop();st.ci=j;st.sel=null;st.prevDay=null;const C=cur();if(C.kind==='sim'){st.day=C.s.maxDay;const r=run(C.s,C.s.maxDay,{});st.sel=r.ids.filter(k=>SCORED(r.N[k].t)&&!r.seed(k)).sort((a,b)=>r.s[b]-r.s[a])[0]||null}else{const top=C.c.nodes.filter(n=>n.score!=null).sort((a,b)=>b.score-a.score)[0];st.sel=top?top.id:null}render()}
+$('queue').addEventListener('click',e=>{const b=e.target.closest('.case');if(b)pickCase(+b.dataset.i)});
+const pick=e=>{const g=e.target.closest('.nd');if(!g)return;st.sel=g.dataset.k;render();if(e.type==='keydown'){const f=document.querySelector(`.nd[data-k="${CSS.escape(st.sel)}"]`);if(f)f.focus()}};
+$('net').addEventListener('click',pick);$('net').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}});
+$('detail').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)label(st.sel,b.dataset.l)});
+$('mg').onclick=()=>{st.mode='graph';render()};$('mr').onclick=()=>{st.mode='rules';render()};
+$('truth').onchange=e=>{st.truth=e.target.checked;render()};
+$('dayr').oninput=e=>{stop();st.day=+e.target.value;render()};
+$('undo').onclick=()=>{const i=cur().i,h=st.hist[i].pop();if(!h)return;const L=st.labels[i];if(h.v)L[h.k]=h.v;else delete L[h.k];render()};
+$('reset').onclick=()=>{stop();const i=cur().i;st.labels[i]={};st.hist[i]=[];st.day=cur().s.maxDay;st.sel=null;render()};
+$('play').onclick=()=>{if(st.timer)return stop();const mx=cur().s.maxDay;st.day=st.day>=mx?0:st.day+1;render();$('play').textContent='Pause';st.timer=setInterval(()=>{if(st.day>=cur().s.maxDay)return stop();st.day++;render()},1100)};
+$('sumb').onclick=()=>{$('sum').hidden=false;summary();$('sum').scrollIntoView({block:'nearest',behavior:'smooth'})};
+$('sumx').onclick=()=>{$('sum').hidden=true};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('sumt').textContent);$('copy').textContent='Copied'}catch(_){$('copy').textContent='Select and copy'}setTimeout(()=>$('copy').textContent='Copy',1600)};
+const ro=new ResizeObserver(()=>{draw();drawCurve()});ro.observe($('fig'));
+
+/* ---------- results ---------- */
+const M=D.m,G1=M.graph.curve[F1],R1=M.rules.curve[F1];
+$('rhead').textContent=`At a 1% review rate, network signals caught ${pct(G1)} of laundering accounts. Rules caught ${pct(R1,1)}.`;
+$('rlead').textContent=`I tested four methods on ${D.n.rows.toLocaleString('en-GB')} transactions from IBM's public anti-money-laundering dataset. Every model was trained on the morning and scored on afternoon hours it had never seen: ${D.n.acc.toLocaleString('en-GB')} accounts, ${D.n.pos} of them laundering (about 1 in ${Math.round(D.n.acc/D.n.pos).toLocaleString('en-GB')}).`;
+const kp=[[`${(G1/R1).toFixed(1)}x`,'more laundering caught than rules, same alert volume','Graph features catch rate divided by the rules catch rate, both at a 1% review rate.',1],[pct(G1),'caught by graph features at 1% review',`90% range ${pct(D.ci.graph['0.01'][0])} to ${pct(D.ci.graph['0.01'][1])}, from resampling the test accounts.`,0],[Math.round(apc(G1,D.fprs[F1]))+'',`alerts per true case, down from ${Math.round(apc(R1,D.fprs[F1]))} with rules`,'How many alerts an investigator opens to find one laundering account, at a 1% review rate.',0],[D.n.graphsecs+'s',`to compute network features for ${D.n.acc.toLocaleString('en-GB')} accounts`,'Batch computation on a 2-core cloud machine. Real-time serving latency was not measured.',0]];
+$('kpis').innerHTML=kp.map(([b,s,t,a])=>`<div class="kpi${a?' acc':''}"><b class="num">${esc(b)}</b><span>${esc(s)}<button class="info" type="button" data-tip="${esc(t)}">i</button></span></div>`).join('');
+const ORD=['rules','behaviour','graph','neighbourhood'];
+$('ladder').innerHTML=ORD.map(k=>{const m=M[k],r1=m.curve[F1],ci=D.ci[k]['0.01'];return`<tr class="${k==='graph'?'pick':''}"><td data-l="Method"><b>${MN[k]}</b></td><td data-l="What it adds">${MW[k]}</td><td data-l="Caught at 0.5%" class="r num">${pct(m.at['0.005'],1)}</td><td data-l="Caught at 1%" class="r num">${pct(r1,1)} <span style="color:var(--mut)">(${pct(ci[0])} to ${pct(ci[1])})</span></td><td data-l="Alerts per true case" class="r num">${Math.round(apc(r1,D.fprs[F1]))}</td><td data-l="PR-AUC" class="r num">${m.pr.toFixed(3)}</td></tr>`}).join('');
+const nbl=M.neighbourhood.curve[F1]-G1;
+$('ladnote').textContent=`The big jump comes from adding the network (behaviour ${pct(M.behaviour.curve[F1])} to graph ${pct(G1)}). Neighbourhood aggregation adds ${(nbl*100).toFixed(1)} points, inside the margin of error, so it hasn't earned its extra complexity yet.`;
+const TY=Object.entries(D.typ).filter(([k,v])=>v.n>=5&&k!=='Not in pattern file').sort((a,b)=>b[1].n-a[1].n);
+$('typ').innerHTML=`<div class="tb">${TY.map(([k,v])=>`<span>${esc(k)} <span class="lbl">(${v.n})</span></span><span class="bars"><i style="width:${v.rules*100}%;min-width:2px;background:var(--low)"></i><i style="width:${v.graph*100}%;min-width:2px;background:var(--brand)"></i></span><span class="num lbl">${pct(v.rules)} → ${pct(v.graph)}</span>`).join('')}</div><p class="note">The biggest gains come on loops and gather-scatter, where the shape of the network is the evidence and no single account looks odd on its own. ${D.typ['Not in pattern file'].n} laundering accounts couldn't be matched to a pattern because the pattern file was cut short. Threadline caught ${pct(D.typ['Not in pattern file'].graph)} of them.</p>`;
+const IL={fmt_ACH:'Share of payments by ACH',fmt_Cheque:'Share of payments by cheque',usd_in:'Total money received',max_in:'Largest payment received',nbr_deg_max:'Most-connected counterparty',nbr_deg_mean:'Average counterparty connections',fmt_CreditCard:'Share of card payments',n_in:'Number of payments received',self_n:'Payments to itself',fmt_Cash:'Share of cash payments'};
+const imx=D.imp[0][1];$('imp').innerHTML=`<div class="tb" style="grid-template-columns:13em minmax(0,1fr) 0">${D.imp.slice(0,6).map(([k,v])=>`<span>${esc(IL[k]||k)}</span><span class="bars"><i style="width:${100*v/imx}%;background:${/^nbr|bad|cyc|pagerank|deg/.test(k)?'var(--brand)':'var(--low)'}"></i></span><span></span>`).join('')}</div><p class="note">Indigo bars are network inputs; grey bars are the account's own behaviour.</p>`;
+$('how').textContent=`The data is the first ${D.n.rows.toLocaleString('en-GB')} transactions of IBM's HI-Small set (1 September). Accounts confirmed as laundering between 00:00 and 06:00 act as known cases. Models train on accounts active from 06:00 to 13:00 (${D.n.tracc.toLocaleString('en-GB')} accounts, ${D.n.trpos} laundering) and are tested on accounts active from 13:00 (${D.n.acc.toLocaleString('en-GB')} accounts, ${D.n.pos} laundering). For the test, known cases can come from anything before 13:00, never from the hours being tested, and already-known accounts are excluded from scoring. Behaviour inputs cover counts, amounts in US dollars, payment formats, currencies and distinct counterparties. Network inputs add links to known cases (one and two steps), money from and to them, 2- and 3-hop loops, PageRank and how connected each account's counterparties are. Models are gradient-boosted trees with class weighting. Rules are four standard thresholds ranked by money moved.`;
+function drawCurve(){const s=$('curve').querySelector('svg'),W=s.clientWidth,H=s.clientHeight;if(!W)return;const ml=44,mr=W<520?16:120,mt=12,mb=40,fx=D.fprs;
+ const X=f=>ml+(W-ml-mr)*(Math.log(f)-Math.log(fx[0]))/(Math.log(fx[fx.length-1])-Math.log(fx[0])),Y=r=>mt+(H-mt-mb)*(1-r/.7);
+ const col={rules:'var(--low)',behaviour:'var(--mut)',graph:'var(--brand)',neighbourhood:'var(--brand)'},dash={rules:'',behaviour:'4 4',graph:'',neighbourhood:'2 4'},sw={rules:2.5,behaviour:2,graph:3.5,neighbourhood:2};
+ let g='';[0,.1,.2,.3,.4,.5,.6,.7].forEach(r=>g+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(r)}" y2="${Y(r)}" stroke="var(--line)"/><text x="${ml-8}" y="${Y(r)+4}" text-anchor="end">${r*100}%</text>`);
+ [.0005,.001,.002,.005,.01,.02,.05].forEach(f=>{if(W<520&&(f===.002||f===.02))return;g+=`<text x="${X(f)}" y="${H-mb+20}" text-anchor="middle">${(f*100).toString()}%</text>`});
+ g+=`<text x="${(ml+W-mr)/2}" y="${H-4}" text-anchor="middle">Share of innocent accounts flagged (log scale)</text>`;
+ g+=`<rect x="${X(.01)-1}" y="${mt}" width="2" height="${H-mt-mb}" fill="var(--brand)" opacity=".25"/>`;
+ ORD.forEach(k=>{const c=M[k].curve;g+=`<path d="${c.map((r,i)=>(i?'L':'M')+X(fx[i]).toFixed(1)+' '+Y(r).toFixed(1)).join('')}" fill="none" stroke="${col[k]}" stroke-width="${sw[k]}" stroke-dasharray="${dash[k]}"/>`});
+ if(W>=520){const ends=ORD.map(k=>({k,y:Y(M[k].curve[fx.length-1])})).sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<16)ends[i].y=ends[i-1].y+16;
+  ends.forEach(o=>g+=`<text x="${W-mr+8}" y="${o.y+4}" style="fill:${col[o.k]};font-weight:${o.k==='graph'?600:400}">${MS[o.k]}</text>`)}
+ s.innerHTML=g}
+const cro=new ResizeObserver(drawCurve);cro.observe($('curve'));
+
+/* ---------- signal lab ---------- */
+function lab(){const i=+$('fpr').value,f=D.fprs[i],X=$('exp').checked,vol=+$('vol').value||0,cost=+$('cost').value||0;$('fprv').textContent=(f*100).toFixed(f<.01?2:1)+'% of accounts';
+ const base=M.rules.curve[i],rows=ORD.map(k=>{const r=M[k].curve[i];return{k,r,a:apc(r,f),val:(r-base)*vol*cost,ok:k!=='neighbourhood'||!X}});
+ const el=rows.filter(r=>r.ok),best=el.reduce((a,b)=>b.val>a.val+0.02*vol*cost?b:a);
+ $('labt').innerHTML=rows.map(r=>`<tr class="${r===best?'pick':r.ok?'':'off'}"><td data-l="Method"><b>${MN[r.k]}</b></td><td data-l="Caught"><div class="rb"><div class="bar"><i style="width:${r.r/.7*100}%"></i></div><span class="num">${pct(r.r)}</span></div></td><td data-l="Alerts per true case" class="r num">${isFinite(r.a)?Math.round(r.a):'n/a'}</td><td data-l="Explains why">${MX[r.k]}</td><td data-l="Value a year vs rules" class="r num">${r.k==='rules'?'Baseline':(r.val>=0?'+':'−')+gbp(Math.abs(r.val))}</td></tr>`).join('');
+ const nb=rows[3],gr=rows[2];let why='';
+ if(best.k==='graph'&&nb.r-gr.r>0)why=X?` Neighbourhood aggregation would add ${((nb.r-gr.r)*100).toFixed(1)} points, but investigators couldn't easily see why it flagged someone.`:` Neighbourhood aggregation adds only ${((nb.r-gr.r)*100).toFixed(1)} points, within the margin of error, so it isn't worth the extra complexity yet.`;
+ $('rec').innerHTML=`<h3>Ship: ${esc(MN[best.k].toLowerCase())}</h3><p>Catches ${pct(best.r)} of laundering accounts when reviewing ${(f*100).toFixed(f<.01?2:1)}% of accounts${best.k==='rules'?'':`, worth about ${gbp(best.val)} a year more than today's rules on these assumptions`}. One alert in ${Math.round(best.a)} is a real case.${esc(why)}</p>`}
+['fpr','exp','vol','cost'].forEach(id=>$(id).addEventListener('input',lab));
+$('pcomp').textContent=D.n.graphsecs+'s per 176k accounts';
+
+function route(){const h=(location.hash||'#investigate').slice(1),ok=['investigate','results','signal-lab','platform'].includes(h)?h:'investigate';
+ document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+ok);
+ document.querySelectorAll('.tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+ok)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});hideTip();
+ if(ok==='investigate')draw();if(ok==='results')drawCurve()}
+addEventListener('hashchange',route);
+queue();pickCase(0);lab();route();
+}
+</script>
+</body></html>
