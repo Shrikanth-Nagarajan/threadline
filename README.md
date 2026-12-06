@@ -1,5 +1,7 @@
 # Threadline: connected risk intelligence
 
+**[Open the live prototype](https://shrikanth-nagarajan.github.io/threadline/)**
+
 Threadline is a product concept I built in my own time to work through one question: how does a cross-border money app catch criminal networks earlier, without making life harder for good customers?
 
 Most fraud and AML controls still look at one payment or one account at a time. Criminals don't work that way. A mule account or a layering loop often looks normal on its own and only stands out once you see who it's connected to. Threadline turns those connections into signals that fraud, AML, onboarding and credit teams can all use.
